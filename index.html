@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Змейка</title>
+<style>
+  body {
+    margin: 0;
+    background: #121212;
+    color: #fff;
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    user-select: none;
+  }
+  h1 { margin: 10px 0; font-size: 24px; }
+  canvas {
+    background: #1b1b1b;
+    border-radius: 8px;
+    box-shadow: 0 0 20px rgba(0,255,0,0.15);
+  }
+  #score {
+    font-size: 20px;
+    margin: 8px 0;
+  }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+  #overlay h2 { font-size: 32px; margin-bottom: 10px; }
+  #overlay p { font-size: 18px; margin: 5px 0; }
+  #restart {
+    margin-top: 15px;
+    padding: 10px 24px;
+    font-size: 18px;
+    border: none;
+    border-radius: 8px;
+    background: #00c800;
+    color: #000;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #restart:hover { background: #00e600; }
+</style>
+</head>
+<body>
+
+<h1>Змейка</h1>
+<div id="score">Счёт: 0</div>
+<canvas id="game" width="600" height="600"></canvas>
+
+<div id="overlay">
+  <h2>Игра окончена!</h2>
+  <p id="finalScore">Счёт: 0</p>
+  <p>Нажми R или кнопку ниже</p>
+  <button id="restart">Начать заново</button>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const overlay = document.getElementById('overlay');
+const finalScoreEl = document.getElementById('finalScore');
+const restartBtn = document.getElementById('restart');
+
+const CELL = 25;
+const COLS = canvas.width / CELL;
+const ROWS = canvas.height / CELL;
+const START_DELAY = 130;
+
+let snake, food, dx, dy, score, delay, running, gameOver, lastTime;
+
+function reset() {
+  snake = [
+    {x: Math.floor(COLS/2), y: Math.floor(ROWS/2)},
+    {x: Math.floor(COLS/2), y: Math.floor(ROWS/2) - 1},
+    {x: Math.floor(COLS/2), y: Math.floor(ROWS/2) - 2}
+  ];
+  dx = 0; dy = 1;
+  score = 0;
+  delay = START_DELAY;
+  running = true;
+  gameOver = false;
+  overlay.style.display = 'none';
+  scoreEl.textContent = 'Счёт: 0';
+  spawnFood();
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+}
+
+function spawnFood() {
+  while (true) {
+    const p = {x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS)};
+    if (!snake.some(s => s.x === p.x && s.y === p.y)) {
+      food = p;
+      return;
+    }
+  }
+}
+
+function loop(time) {
+  if (!running) return;
+  if (time - lastTime >= delay) {
+    lastTime = time;
+    step();
+  }
+  draw();
+  if (running) requestAnimationFrame(loop);
+}
+
+function step() {
+  let nx = snake[0].x + dx;
+  let ny = snake[0].y + dy;
+
+  // Телепорт через стены
+  if (nx < 0) nx = COLS - 1;
+  if (nx >= COLS) nx = 0;
+  if (ny < 0) ny = ROWS - 1;
+  if (ny >= ROWS) ny = 0;
+
+  // Столкновение с телом
+  for (let i = 0; i < snake.length - 1; i++) {
+    if (snake[i].x === nx && snake[i].y === ny) {
+      endGame();
+      return;
+    }
+  }
+
+  snake.unshift({x: nx, y: ny});
+
+  if (nx === food.x && ny === food.y) {
+    score++;
+    scoreEl.textContent = 'Счёт: ' + score;
+    spawnFood();
+    delay = Math.max(55, START_DELAY - score * 4);
+  } else {
+    snake.pop();
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#1b1b1b';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Еда
+  ctx.fillStyle = '#dc2828';
+  ctx.beginPath();
+  ctx.arc(food.x * CELL + CELL/2, food.y * CELL + CELL/2, CELL/2 - 4, 0, Math.PI*2);
+  ctx.fill();
+
+  // Змейка
+  snake.forEach((p, i) => {
+    ctx.fillStyle = i === 0 ? '#00dc00' : '#009600';
+    ctx.beginPath();
+    ctx.roundRect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2, 8);
+    ctx.fill();
+  });
+}
+
+function endGame() {
+  running = false;
+  gameOver = true;
+  finalScoreEl.textContent = 'Счёт: ' + score;
+  overlay.style.display = 'flex';
+}
+
+document.addEventListener('keydown', (e) => {
+  const key = e.key;
+  if (key === 'ArrowUp' && dy !== 1) { dx = 0; dy = -1; }
+  if (key === 'ArrowDown' && dy !== -1) { dx = 0; dy = 1; }
+  if (key === 'ArrowLeft' && dx !== 1) { dx = -1; dy = 0; }
+  if (key === 'ArrowRight' && dx !== -1) { dx = 1; dy = 0; }
+  if ((key === 'r' || key === 'R') && gameOver) reset();
+});
+
+restartBtn.addEventListener('click', reset);
+
+reset();
+</script>
+</body>
+</html>
