@@ -25,6 +25,7 @@
     box-shadow: 0 0 20px rgba(0,255,0,0.15);
   }
   #score { font-size: 20px; margin: 8px 0; }
+  #timer { font-size: 16px; color: #ffd700; margin-bottom: 6px; min-height: 20px; }
 
   .overlay {
     position: fixed;
@@ -96,12 +97,14 @@
 
 <h1>Змейка</h1>
 <div id="score">Счёт: 0</div>
+<div id="timer"></div>
 <canvas id="game" width="600" height="600"></canvas>
 
 <audio id="menuMusic" src="mainmusic.mp3" loop></audio>
 <audio id="turnSound" src="povorot.mp3" preload="auto"></audio>
 <audio id="rareTurnSound" src="redkiypovorot.mp3" preload="auto"></audio>
 <audio id="gameOverSound" src="proebal.mp3" preload="auto"></audio>
+<audio id="beeMusic" src="p4elka.mp3" preload="auto"></audio>
 
 <div id="startScreen" class="overlay">
   <h1>ЗМЕЙКА</h1>
@@ -131,10 +134,13 @@ const menuMusic = document.getElementById('menuMusic');
 const turnSound = document.getElementById('turnSound');
 const rareTurnSound = document.getElementById('rareTurnSound');
 const gameOverSound = document.getElementById('gameOverSound');
+const beeMusic = document.getElementById('beeMusic');
 menuMusic.volume = 0.5;
 turnSound.volume = 0.5;
 rareTurnSound.volume = 0.6;
 gameOverSound.volume = 0.7;
+beeMusic.volume = 0.6;
+beeMusic.loop = false;
 
 let musicEnabled = true;
 let soundEnabled = true;
@@ -213,6 +219,7 @@ function soundGameOver() {
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
+const timerEl = document.getElementById('timer');
 const overlay = document.getElementById('overlay');
 const finalScoreEl = document.getElementById('finalScore');
 const recordMsg = document.getElementById('recordMsg');
@@ -223,10 +230,17 @@ const CELL = 25;
 const COLS = canvas.width / CELL;
 const ROWS = canvas.height / CELL;
 const START_DELAY = 130;
+const BEE_DURATION = 18000; // 18 секунд в мс
+const BEE_CHANCE = 0.01;    // 1%
 
 let snake, food, dx, dy, score, delay, running, gameOver, lastTime;
 let best = parseInt(localStorage.getItem('snakeBest') || '0');
 menuBest.textContent = best;
+
+// Бонус «пчела»
+let beeActive = false;
+let beeEndTime = 0;
+let beeParticles = []; // жёлтые шарики
 
 btnPlay.addEventListener('click', startGame);
 
@@ -252,6 +266,12 @@ function reset() {
   delay = START_DELAY;
   running = true;
   gameOver = false;
+  beeActive = false;
+  beeEndTime = 0;
+  beeParticles = [];
+  beeMusic.pause();
+  beeMusic.currentTime = 0;
+  timerEl.textContent = '';
   scoreEl.textContent = 'Счёт: 0';
   recordMsg.textContent = '';
   spawnFood();
@@ -263,14 +283,64 @@ function spawnFood() {
   while (true) {
     const p = {x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS)};
     if (!snake.some(s => s.x === p.x && s.y === p.y)) {
+      // 1% шанс на золотое яблоко
+      p.isGolden = Math.random() < BEE_CHANCE;
       food = p;
       return;
     }
   }
 }
 
+function activateBeeBonus() {
+  beeActive = true;
+  beeEndTime = performance.now() + BEE_DURATION;
+
+  // Музыка пчёлки (если звук игры включён)
+  if (soundEnabled) {
+    beeMusic.currentTime = 0;
+    beeMusic.play().catch(() => {});
+  }
+
+  // Спавн жёлтых шариков по всему полю
+  beeParticles = [];
+  for (let i = 0; i < 60; i++) {
+    beeParticles.push({
+      x: Math.random() * canvas.width,
+      y: Math.random() * canvas.height,
+      r: 2 + Math.random() * 4,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: (Math.random() - 0.5) * 0.6,
+      alpha: 0.4 + Math.random() * 0.6
+    });
+  }
+}
+
 function loop(time) {
   if (!running) return;
+
+  // Проверка окончания бонуса
+  if (beeActive && time >= beeEndTime) {
+    beeActive = false;
+    beeMusic.pause();
+    beeMusic.currentTime = 0;
+    timerEl.textContent = '';
+    beeParticles = [];
+  }
+
+  if (beeActive) {
+    const left = Math.max(0, Math.ceil((beeEndTime - time) / 1000));
+    timerEl.textContent = '🐝 Пчелиный бонус: ' + left + ' с';
+    // Движение шариков
+    for (const p of beeParticles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0) p.x = canvas.width;
+      if (p.x > canvas.width) p.x = 0;
+      if (p.y < 0) p.y = canvas.height;
+      if (p.y > canvas.height) p.y = 0;
+    }
+  }
+
   if (time - lastTime >= delay) {
     lastTime = time;
     step();
@@ -300,7 +370,13 @@ function step() {
   if (nx === food.x && ny === food.y) {
     score++;
     scoreEl.textContent = 'Счёт: ' + score;
-    soundEat();
+
+    if (food.isGolden) {
+      activateBeeBonus();
+    } else {
+      soundEat();
+    }
+
     spawnFood();
     delay = Math.max(55, START_DELAY - score * 4);
   } else {
@@ -312,13 +388,34 @@ function draw() {
   ctx.fillStyle = '#1b1b1b';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = '#dc2828';
+  // Жёлтые шарики (бонус)
+  if (beeActive) {
+    for (const p of beeParticles) {
+      ctx.fillStyle = `rgba(255, 215, 0, ${p.alpha})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Еда
+  ctx.fillStyle = food.isGolden ? '#ffd700' : '#dc2828';
+  if (food.isGolden) {
+    ctx.shadowColor = '#ffd700';
+    ctx.shadowBlur = 15;
+  }
   ctx.beginPath();
   ctx.arc(food.x * CELL + CELL/2, food.y * CELL + CELL/2, CELL/2 - 4, 0, Math.PI*2);
   ctx.fill();
+  ctx.shadowBlur = 0;
 
+  // Змейка
   snake.forEach((p, i) => {
-    ctx.fillStyle = i === 0 ? '#00dc00' : '#009600';
+    if (beeActive) {
+      ctx.fillStyle = i === 0 ? '#ffe44d' : '#e6b800';
+    } else {
+      ctx.fillStyle = i === 0 ? '#00dc00' : '#009600';
+    }
     ctx.beginPath();
     ctx.roundRect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2, 8);
     ctx.fill();
@@ -328,6 +425,10 @@ function draw() {
 function endGame() {
   running = false;
   gameOver = true;
+  beeActive = false;
+  beeMusic.pause();
+  beeMusic.currentTime = 0;
+  timerEl.textContent = '';
   soundGameOver();
   finalScoreEl.textContent = 'Счёт: ' + score;
 
@@ -346,6 +447,10 @@ function endGame() {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && running) {
     running = false;
+    beeActive = false;
+    beeMusic.pause();
+    beeMusic.currentTime = 0;
+    timerEl.textContent = '';
     menu.classList.remove('hidden');
     if (musicEnabled) menuMusic.play().catch(() => {});
     return;
