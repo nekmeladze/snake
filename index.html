@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Змейка</title>
 <style>
+  * { box-sizing: border-box; }
   body {
     margin: 0;
     background: #121212;
@@ -17,7 +18,7 @@
     min-height: 100vh;
     user-select: none;
   }
-  h1 { margin: 10px 0; font-size: 24px; }
+  h1 { margin: 10px 0; font-size: 28px; }
   canvas {
     background: #1b1b1b;
     border-radius: 8px;
@@ -27,21 +28,47 @@
     font-size: 20px;
     margin: 8px 0;
   }
-  #overlay {
+  .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.75);
-    display: none;
+    background: rgba(0,0,0,0.85);
+    display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     z-index: 10;
+    text-align: center;
   }
-  #overlay h2 { font-size: 32px; margin-bottom: 10px; }
+  .hidden { display: none !important; }
+
+  /* Меню */
+  #menu h1 { font-size: 48px; margin-bottom: 10px; color: #00dc00; text-shadow: 0 0 20px rgba(0,220,0,0.5); }
+  #menu p { color: #aaa; margin-bottom: 30px; }
+  .menu-btn {
+    width: 240px;
+    margin: 8px;
+    padding: 14px 20px;
+    font-size: 20px;
+    border: 2px solid #00c800;
+    border-radius: 10px;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.2s;
+  }
+  .menu-btn:hover {
+    background: #00c800;
+    color: #000;
+    box-shadow: 0 0 15px rgba(0,200,0,0.5);
+  }
+
+  /* Экран проигрыша */
+  #overlay h2 { font-size: 32px; margin-bottom: 10px; color: #ff4444; }
   #overlay p { font-size: 18px; margin: 5px 0; }
   #restart {
     margin-top: 15px;
-    padding: 10px 24px;
+    padding: 12px 28px;
     font-size: 18px;
     border: none;
     border-radius: 8px;
@@ -59,20 +86,83 @@
 <div id="score">Счёт: 0</div>
 <canvas id="game" width="600" height="600"></canvas>
 
-<div id="overlay">
+<!-- Главное меню -->
+<div id="menu" class="overlay">
+  <h1>ЗМЕЙКА</h1>
+  <p>Стрелки — движение · R — заново</p>
+  <button class="menu-btn" id="btnPlay">▶ Играть</button>
+  <button class="menu-btn" id="btnSound">🔊 Звук: ВКЛ</button>
+  <div style="margin-top: 15px; color: #aaa;">Рекорд: <span id="menuBest">0</span></div>
+</div>
+
+<!-- Экран проигрыша -->
+<div id="overlay" class="overlay hidden">
   <h2>Игра окончена!</h2>
   <p id="finalScore">Счёт: 0</p>
+  <p id="recordMsg"></p>
   <p>Нажми R или кнопку ниже</p>
   <button id="restart">Начать заново</button>
 </div>
 
 <script>
+// ---------- ЗВУК ----------
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+let soundEnabled = true;
+
+function initAudio() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function beep(freq, duration, type = 'sine', volume = 0.15) {
+  if (!soundEnabled || !audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+  gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + duration);
+}
+
+function soundTurn() { beep(440, 0.05, 'triangle', 0.08); }
+function soundEat() {
+  if (!soundEnabled || !audioCtx) return;
+  beep(660, 0.08, 'square', 0.12);
+  setTimeout(() => beep(880, 0.1, 'square', 0.12), 60);
+}
+function soundGameOver() {
+  if (!soundEnabled || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(440, now);
+  osc.frequency.exponentialRampToValueAtTime(110, now + 0.6);
+  gain.gain.setValueAtTime(0.15, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + 0.6);
+}
+
+// ---------- ИГРА ----------
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const overlay = document.getElementById('overlay');
+const menu = document.getElementById('menu');
 const finalScoreEl = document.getElementById('finalScore');
+const recordMsg = document.getElementById('recordMsg');
 const restartBtn = document.getElementById('restart');
+const btnPlay = document.getElementById('btnPlay');
+const btnSound = document.getElementById('btnSound');
+const menuBest = document.getElementById('menuBest');
 
 const CELL = 25;
 const COLS = canvas.width / CELL;
@@ -80,6 +170,15 @@ const ROWS = canvas.height / CELL;
 const START_DELAY = 130;
 
 let snake, food, dx, dy, score, delay, running, gameOver, lastTime;
+let best = parseInt(localStorage.getItem('snakeBest') || '0');
+menuBest.textContent = best;
+
+function startGame() {
+  initAudio();
+  menu.classList.add('hidden');
+  overlay.classList.add('hidden');
+  reset();
+}
 
 function reset() {
   snake = [
@@ -92,8 +191,8 @@ function reset() {
   delay = START_DELAY;
   running = true;
   gameOver = false;
-  overlay.style.display = 'none';
   scoreEl.textContent = 'Счёт: 0';
+  recordMsg.textContent = '';
   spawnFood();
   lastTime = performance.now();
   requestAnimationFrame(loop);
@@ -142,6 +241,7 @@ function step() {
   if (nx === food.x && ny === food.y) {
     score++;
     scoreEl.textContent = 'Счёт: ' + score;
+    soundEat();
     spawnFood();
     delay = Math.max(55, START_DELAY - score * 4);
   } else {
@@ -171,22 +271,58 @@ function draw() {
 function endGame() {
   running = false;
   gameOver = true;
+  soundGameOver();
   finalScoreEl.textContent = 'Счёт: ' + score;
-  overlay.style.display = 'flex';
+
+  if (score > best) {
+    best = score;
+    localStorage.setItem('snakeBest', best);
+    menuBest.textContent = best;
+    recordMsg.textContent = '🏆 Новый рекорд!';
+  } else {
+    recordMsg.textContent = 'Рекорд: ' + best;
+  }
+
+  overlay.classList.remove('hidden');
 }
 
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && running) {
+    running = false;
+    menu.classList.remove('hidden');
+    return;
+  }
+  if (!running) {
+    if ((e.key === 'r' || e.key === 'R') && gameOver) {
+      overlay.classList.add('hidden');
+      reset();
+    }
+    return;
+  }
+
+  initAudio();
   const key = e.key;
-  if (key === 'ArrowUp' && dy !== 1) { dx = 0; dy = -1; }
-  if (key === 'ArrowDown' && dy !== -1) { dx = 0; dy = 1; }
-  if (key === 'ArrowLeft' && dx !== 1) { dx = -1; dy = 0; }
-  if (key === 'ArrowRight' && dx !== -1) { dx = 1; dy = 0; }
-  if ((key === 'r' || key === 'R') && gameOver) reset();
+  let turned = false;
+
+  if (key === 'ArrowUp' && dy !== 1)    { dx = 0; dy = -1; turned = true; }
+  if (key === 'ArrowDown' && dy !== -1) { dx = 0; dy = 1;  turned = true; }
+  if (key === 'ArrowLeft' && dx !== 1)  { dx = -1; dy = 0; turned = true; }
+  if (key === 'ArrowRight' && dx !== -1){ dx = 1; dy = 0;  turned = true; }
+
+  if (turned) soundTurn();
 });
 
-restartBtn.addEventListener('click', reset);
+restartBtn.addEventListener('click', () => {
+  overlay.classList.add('hidden');
+  reset();
+});
 
-reset();
+btnPlay.addEventListener('click', startGame);
+
+btnSound.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = soundEnabled ? '🔊 Звук: ВКЛ' : '🔇 Звук: ВЫКЛ';
+});
 </script>
 </body>
 </html>
