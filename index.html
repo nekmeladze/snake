@@ -24,10 +24,7 @@
     border-radius: 8px;
     box-shadow: 0 0 20px rgba(0,255,0,0.15);
   }
-  #score {
-    font-size: 20px;
-    margin: 8px 0;
-  }
+  #score { font-size: 20px; margin: 8px 0; }
   .overlay {
     position: fixed;
     inset: 0;
@@ -41,7 +38,6 @@
   }
   .hidden { display: none !important; }
 
-  /* Меню */
   #menu h1 { font-size: 48px; margin-bottom: 10px; color: #00dc00; text-shadow: 0 0 20px rgba(0,220,0,0.5); }
   #menu p { color: #aaa; margin-bottom: 30px; }
   .menu-btn {
@@ -63,7 +59,6 @@
     box-shadow: 0 0 15px rgba(0,200,0,0.5);
   }
 
-  /* Экран проигрыша */
   #overlay h2 { font-size: 32px; margin-bottom: 10px; color: #ff4444; }
   #overlay p { font-size: 18px; margin: 5px 0; }
   #restart {
@@ -86,6 +81,9 @@
 <div id="score">Счёт: 0</div>
 <canvas id="game" width="600" height="600"></canvas>
 
+<!-- Музыка -->
+<audio id="menuMusic" src="music.mp3" loop></audio>
+
 <!-- Главное меню -->
 <div id="menu" class="overlay">
   <h1>ЗМЕЙКА</h1>
@@ -105,6 +103,19 @@
 </div>
 
 <script>
+// ---------- МУЗЫКА МЕНЮ ----------
+const menuMusic = document.getElementById('menuMusic');
+menuMusic.volume = 0.5;
+
+// Браузеры не дают включить звук без действия. Включаем при первом клике/клавише.
+function startMenuMusic() {
+  if (menuMusic.paused) {
+    menuMusic.play().catch(() => {});
+  }
+}
+document.addEventListener('click', startMenuMusic, { once: true });
+document.addEventListener('keydown', startMenuMusic, { once: true });
+
 // ---------- ЗВУК ----------
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
@@ -177,6 +188,9 @@ function startGame() {
   initAudio();
   menu.classList.add('hidden');
   overlay.classList.add('hidden');
+  // Выключаем музыку меню при старте игры
+  menuMusic.pause();
+  menuMusic.currentTime = 0;
   reset();
 }
 
@@ -222,13 +236,11 @@ function step() {
   let nx = snake[0].x + dx;
   let ny = snake[0].y + dy;
 
-  // Телепорт через стены
   if (nx < 0) nx = COLS - 1;
   if (nx >= COLS) nx = 0;
   if (ny < 0) ny = ROWS - 1;
   if (ny >= ROWS) ny = 0;
 
-  // Столкновение с телом
   for (let i = 0; i < snake.length - 1; i++) {
     if (snake[i].x === nx && snake[i].y === ny) {
       endGame();
@@ -253,13 +265,11 @@ function draw() {
   ctx.fillStyle = '#1b1b1b';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Еда
   ctx.fillStyle = '#dc2828';
   ctx.beginPath();
   ctx.arc(food.x * CELL + CELL/2, food.y * CELL + CELL/2, CELL/2 - 4, 0, Math.PI*2);
   ctx.fill();
 
-  // Змейка
   snake.forEach((p, i) => {
     ctx.fillStyle = i === 0 ? '#00dc00' : '#009600';
     ctx.beginPath();
@@ -290,6 +300,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && running) {
     running = false;
     menu.classList.remove('hidden');
+    // Музыка снова включается в меню
+    menuMusic.play().catch(() => {});
     return;
   }
   if (!running) {
