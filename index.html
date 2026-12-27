@@ -230,8 +230,7 @@ const CELL = 25;
 const COLS = canvas.width / CELL;
 const ROWS = canvas.height / CELL;
 const START_DELAY = 130;
-const BEE_DURATION = 18000; // 18 секунд в мс
-const BEE_CHANCE = 0.01;    // 1%
+const BEE_DURATION = 18000; // 18 секунд
 
 let snake, food, dx, dy, score, delay, running, gameOver, lastTime;
 let best = parseInt(localStorage.getItem('snakeBest') || '0');
@@ -240,7 +239,7 @@ menuBest.textContent = best;
 // Бонус «пчела»
 let beeActive = false;
 let beeEndTime = 0;
-let beeParticles = []; // жёлтые шарики
+let beeParticles = [];
 
 btnPlay.addEventListener('click', startGame);
 
@@ -283,8 +282,9 @@ function spawnFood() {
   while (true) {
     const p = {x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS)};
     if (!snake.some(s => s.x === p.x && s.y === p.y)) {
-      // 1% шанс на золотое яблоко
-      p.isGolden = Math.random() < BEE_CHANCE;
+      // Шанс на золотое яблоко: 1% до 20 очков, 8% после 20
+      const chance = score >= 20 ? 0.08 : 0.01;
+      p.isGolden = Math.random() < chance;
       food = p;
       return;
     }
@@ -295,13 +295,11 @@ function activateBeeBonus() {
   beeActive = true;
   beeEndTime = performance.now() + BEE_DURATION;
 
-  // Музыка пчёлки (если звук игры включён)
   if (soundEnabled) {
     beeMusic.currentTime = 0;
     beeMusic.play().catch(() => {});
   }
 
-  // Спавн жёлтых шариков по всему полю
   beeParticles = [];
   for (let i = 0; i < 60; i++) {
     beeParticles.push({
@@ -318,7 +316,6 @@ function activateBeeBonus() {
 function loop(time) {
   if (!running) return;
 
-  // Проверка окончания бонуса
   if (beeActive && time >= beeEndTime) {
     beeActive = false;
     beeMusic.pause();
@@ -330,7 +327,6 @@ function loop(time) {
   if (beeActive) {
     const left = Math.max(0, Math.ceil((beeEndTime - time) / 1000));
     timerEl.textContent = '🐝 Пчелиный бонус: ' + left + ' с';
-    // Движение шариков
     for (const p of beeParticles) {
       p.x += p.vx;
       p.y += p.vy;
@@ -388,7 +384,6 @@ function draw() {
   ctx.fillStyle = '#1b1b1b';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Жёлтые шарики (бонус)
   if (beeActive) {
     for (const p of beeParticles) {
       ctx.fillStyle = `rgba(255, 215, 0, ${p.alpha})`;
@@ -398,7 +393,6 @@ function draw() {
     }
   }
 
-  // Еда
   ctx.fillStyle = food.isGolden ? '#ffd700' : '#dc2828';
   if (food.isGolden) {
     ctx.shadowColor = '#ffd700';
@@ -409,7 +403,6 @@ function draw() {
   ctx.fill();
   ctx.shadowBlur = 0;
 
-  // Змейка
   snake.forEach((p, i) => {
     if (beeActive) {
       ctx.fillStyle = i === 0 ? '#ffe44d' : '#e6b800';
