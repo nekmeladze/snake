@@ -25,10 +25,12 @@
     box-shadow: 0 0 20px rgba(0,255,0,0.15);
   }
   #score { font-size: 20px; margin: 8px 0; }
+
+  /* Экранчики (оверлеи) */
   .overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.85);
+    background: rgba(0,0,0,0.92);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -38,10 +40,28 @@
   }
   .hidden { display: none !important; }
 
+  /* Стартовый экран */
+  #startScreen h1 { font-size: 56px; color: #00dc00; text-shadow: 0 0 25px rgba(0,220,0,0.6); margin-bottom: 10px; }
+  #startScreen p { color: #aaa; font-size: 18px; margin-bottom: 40px; }
+  #btnStart {
+    padding: 18px 45px;
+    font-size: 24px;
+    border: none;
+    border-radius: 14px;
+    background: #00c800;
+    color: #000;
+    cursor: pointer;
+    font-weight: bold;
+    box-shadow: 0 0 25px rgba(0,200,0,0.6);
+    transition: 0.2s;
+  }
+  #btnStart:hover { transform: scale(1.05); background: #00e600; }
+
+  /* Главное меню */
   #menu h1 { font-size: 48px; margin-bottom: 10px; color: #00dc00; text-shadow: 0 0 20px rgba(0,220,0,0.5); }
   #menu p { color: #aaa; margin-bottom: 30px; }
   .menu-btn {
-    width: 240px;
+    width: 260px;
     margin: 8px;
     padding: 14px 20px;
     font-size: 20px;
@@ -59,6 +79,7 @@
     box-shadow: 0 0 15px rgba(0,200,0,0.5);
   }
 
+  /* Экран проигрыша */
   #overlay h2 { font-size: 32px; margin-bottom: 10px; color: #ff4444; }
   #overlay p { font-size: 18px; margin: 5px 0; }
   #restart {
@@ -84,16 +105,24 @@
 <!-- Музыка -->
 <audio id="menuMusic" src="mainmusic.mp3" loop></audio>
 
-<!-- Главное меню -->
-<div id="menu" class="overlay">
+<!-- 1. СТАРТОВЫЙ ЭКРАН (нужен для запуска музыки) -->
+<div id="startScreen" class="overlay">
   <h1>ЗМЕЙКА</h1>
-  <p>Стрелки — движение · R — заново</p>
+  <p>Нажми, чтобы включить звук и перейти в меню</p>
+  <button id="btnStart">▶ ВКЛЮЧИТЬ ЗВУК</button>
+</div>
+
+<!-- 2. ГЛАВНОЕ МЕНЮ -->
+<div id="menu" class="overlay hidden">
+  <h1>ЗМЕЙКА</h1>
+  <p>Стрелки — движение · Esc — в меню</p>
   <button class="menu-btn" id="btnPlay">▶ Играть</button>
+  <button class="menu-btn" id="btnMusic">🎵 Музыка: ВКЛ</button>
   <button class="menu-btn" id="btnSound">🔊 Звук: ВКЛ</button>
   <div style="margin-top: 15px; color: #aaa;">Рекорд: <span id="menuBest">0</span></div>
 </div>
 
-<!-- Экран проигрыша -->
+<!-- 3. ЭКРАН ПРОИГРЫША -->
 <div id="overlay" class="overlay hidden">
   <h2>Игра окончена!</h2>
   <p id="finalScore">Счёт: 0</p>
@@ -103,20 +132,39 @@
 </div>
 
 <script>
-// ---------- МУЗЫКА МЕНЮ ----------
+// ---------- МУЗЫКА ----------
 const menuMusic = document.getElementById('menuMusic');
 menuMusic.volume = 0.5;
+let musicEnabled = true; // после стартовой кнопки музыка сразу включена
 
-// Браузеры не дают включить звук без действия. Включаем при первом клике/клавише.
-function startMenuMusic() {
-  if (menuMusic.paused) {
+const btnStart = document.getElementById('btnStart');
+const startScreen = document.getElementById('startScreen');
+const menu = document.getElementById('menu');
+const btnMusic = document.getElementById('btnMusic');
+const btnSound = document.getElementById('btnSound');
+const btnPlay = document.getElementById('btnPlay');
+
+// Клик по стартовой кнопке
+btnStart.addEventListener('click', () => {
+  menuMusic.play().catch(err => console.log('Ошибка музыки:', err));
+  startScreen.classList.add('hidden');
+  menu.classList.remove('hidden');
+  btnMusic.textContent = '🎵 Музыка: ВКЛ';
+});
+
+// Переключение музыки в меню
+btnMusic.addEventListener('click', () => {
+  musicEnabled = !musicEnabled;
+  if (musicEnabled) {
     menuMusic.play().catch(() => {});
+    btnMusic.textContent = '🎵 Музыка: ВКЛ';
+  } else {
+    menuMusic.pause();
+    btnMusic.textContent = '🎵 Музыка: ВЫКЛ';
   }
-}
-document.addEventListener('click', startMenuMusic, { once: true });
-document.addEventListener('keydown', startMenuMusic, { once: true });
+});
 
-// ---------- ЗВУК ----------
+// ---------- ЗВУКИ ИГРЫ ----------
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 let soundEnabled = true;
@@ -162,17 +210,14 @@ function soundGameOver() {
   osc.stop(now + 0.6);
 }
 
-// ---------- ИГРА ----------
+// ---------- ЛОГИКА ИГРЫ ----------
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const overlay = document.getElementById('overlay');
-const menu = document.getElementById('menu');
 const finalScoreEl = document.getElementById('finalScore');
 const recordMsg = document.getElementById('recordMsg');
 const restartBtn = document.getElementById('restart');
-const btnPlay = document.getElementById('btnPlay');
-const btnSound = document.getElementById('btnSound');
 const menuBest = document.getElementById('menuBest');
 
 const CELL = 25;
@@ -184,13 +229,16 @@ let snake, food, dx, dy, score, delay, running, gameOver, lastTime;
 let best = parseInt(localStorage.getItem('snakeBest') || '0');
 menuBest.textContent = best;
 
+btnPlay.addEventListener('click', startGame);
+
 function startGame() {
   initAudio();
   menu.classList.add('hidden');
   overlay.classList.add('hidden');
-  // Выключаем музыку меню при старте игры
-  menuMusic.pause();
-  menuMusic.currentTime = 0;
+  if (musicEnabled) {
+    menuMusic.pause();
+    menuMusic.currentTime = 0;
+  }
   reset();
 }
 
@@ -300,8 +348,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && running) {
     running = false;
     menu.classList.remove('hidden');
-    // Музыка снова включается в меню
-    menuMusic.play().catch(() => {});
+    if (musicEnabled) menuMusic.play().catch(() => {});
     return;
   }
   if (!running) {
@@ -328,8 +375,6 @@ restartBtn.addEventListener('click', () => {
   overlay.classList.add('hidden');
   reset();
 });
-
-btnPlay.addEventListener('click', startGame);
 
 btnSound.addEventListener('click', () => {
   soundEnabled = !soundEnabled;
