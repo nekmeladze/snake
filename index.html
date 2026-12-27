@@ -132,6 +132,10 @@
 </div>
 
 <script>
+// Картинка Shadow Fiend
+const sfImg = new Image();
+sfImg.src = 'shadowfiend.png';
+
 const menuMusic = document.getElementById('menuMusic');
 const turnSound = document.getElementById('turnSound');
 const rareTurnSound = document.getElementById('rareTurnSound');
@@ -260,6 +264,7 @@ let dotaEndTime = 0;
 let dotaBalls = [];
 let dotaSpawnTimer = 0;
 let dotaHandTime = 0;
+let sfPos = { x: 300, y: 180 }; // позиция Shadow Fiend на карте
 
 const ORNAMENT_COLORS = ['#ff4d4d', '#4dd2ff', '#ffd700', '#b84dff', '#4dff88'];
 
@@ -401,23 +406,26 @@ function activateDotaBonus() {
   dotaBalls = [];
   dotaSpawnTimer = 0;
   dotaHandTime = 0;
+
+  // Shadow Fiend появляется в случайном месте карты, но не на змейке
+  sfPos = {
+    x: 100 + Math.random() * (canvas.width - 200),
+    y: 120 + Math.random() * 150
+  };
 }
 
 function spawnDotaBall() {
-  const head = snake[0];
-  const baseX = head.x * CELL + CELL / 2;
-  const baseY = head.y * CELL + CELL / 2 + 18;
-
-  const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.6;
-  const speed = 2 + Math.random() * 2;
+  // Белые шарики летят из-под таблички (в районе тела Shadow Fiend) и падают вниз
+  const baseX = sfPos.x + (Math.random() - 0.5) * 40;
+  const baseY = sfPos.y + 50;
 
   dotaBalls.push({
     x: baseX,
     y: baseY,
-    vx: Math.cos(angle) * speed,
-    vy: Math.sin(angle) * speed,
+    vx: (Math.random() - 0.5) * 2,
+    vy: 1 + Math.random() * 1.5,
     r: 6,
-    life: 120
+    life: 300
   });
 }
 
@@ -471,7 +479,8 @@ function loop(time) {
     dotaHandTime += 16;
     dotaSpawnTimer += 16;
 
-    if (dotaSpawnTimer >= 450) {
+    // Шарики спавнятся чаще (~каждые 300 мс)
+    if (dotaSpawnTimer >= 300) {
       dotaSpawnTimer = 0;
       spawnDotaBall();
     }
@@ -480,7 +489,7 @@ function loop(time) {
       const b = dotaBalls[i];
       b.x += b.vx;
       b.y += b.vy;
-      b.vy += 0.05;
+      b.vy += 0.15; // гравитация: падают на пол
       b.life--;
 
       if (b.life <= 0 || b.y > canvas.height + 20 || b.x < -20 || b.x > canvas.width + 20) {
@@ -488,6 +497,7 @@ function loop(time) {
         continue;
       }
 
+      // Сбор шарика головой змейки
       const hx = snake[0].x * CELL + CELL/2;
       const hy = snake[0].y * CELL + CELL/2;
       const dist = Math.hypot(b.x - hx, b.y - hy);
@@ -575,48 +585,42 @@ function drawDotaLogo(cx, cy, r) {
 }
 
 function drawShadowFiend() {
-  const head = snake[0];
-  const baseX = head.x * CELL + CELL / 2;
-  const baseY = head.y * CELL + CELL / 2 - 36;
-  const tug = Math.sin(dotaHandTime / 80) * 6;
+  const tug = Math.sin(dotaHandTime / 60) * 4;
 
   ctx.save();
-  ctx.translate(baseX, baseY);
+  ctx.translate(sfPos.x, sfPos.y);
 
-  ctx.fillStyle = '#2a0505';
-  ctx.beginPath();
-  ctx.ellipse(0, 10, 16, 20, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Если картинка загрузилась — рисуем её
+  if (sfImg.complete && sfImg.naturalWidth > 0) {
+    const h = 160;
+    const w = (sfImg.naturalWidth / sfImg.naturalHeight) * h;
+    // Лёгкое дёрганье всего тела
+    ctx.drawImage(sfImg, -w/2, -h/2 + tug * 0.5, w, h);
+  } else {
+    // Запасной вариант, если картинка не загружена
+    ctx.fillStyle = '#2a0505';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 30, 40, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ff2a00';
+    ctx.beginPath();
+    ctx.arc(-8, -20, 4, 0, Math.PI * 2);
+    ctx.arc(8, -20, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-  ctx.fillStyle = '#3a0808';
-  ctx.beginPath();
-  ctx.arc(0, -12, 10, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = '#ff2a00';
-  ctx.beginPath();
-  ctx.arc(-4, -13, 2, 0, Math.PI * 2);
-  ctx.arc(4, -13, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = '#4a0a0a';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(12, 0);
-  ctx.lineTo(22 + tug, 8);
-  ctx.stroke();
-
+  // Чёрная табличка «Цензура» на пол-тела
   ctx.fillStyle = '#000';
-  ctx.fillRect(-18, -2, 36, 18);
+  ctx.fillRect(-40, 0, 80, 34);
   ctx.strokeStyle = '#555';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(-18, -2, 36, 18);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-40, 0, 80, 34);
 
   ctx.fillStyle = '#fff';
-  ctx.font = 'bold 8px Arial';
+  ctx.font = 'bold 14px Arial';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Цензура', 0, 7);
+  ctx.fillText('Цензура', 0, 17);
 
   ctx.restore();
 }
@@ -696,6 +700,7 @@ function draw() {
   }
 
   if (dotaActive) {
+    // Шарики
     for (const b of dotaBalls) {
       ctx.fillStyle = '#ffffff';
       ctx.shadowColor = '#ffffff';
@@ -705,6 +710,7 @@ function draw() {
       ctx.fill();
       ctx.shadowBlur = 0;
     }
+    // Shadow Fiend
     drawShadowFiend();
   }
 
