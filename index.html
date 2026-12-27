@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Змейка</title>
 <style>
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     background: #121212;
@@ -17,15 +17,20 @@
     justify-content: center;
     min-height: 100vh;
     user-select: none;
+    touch-action: none;
+    padding: 8px;
   }
-  h1 { margin: 10px 0; font-size: 28px; }
+  h1 { margin: 6px 0; font-size: 24px; }
   canvas {
     background: #1b1b1b;
     border-radius: 8px;
     box-shadow: 0 0 20px rgba(0,255,0,0.15);
+    max-width: 100%;
+    height: auto;
+    touch-action: none;
   }
-  #score { font-size: 20px; margin: 8px 0; }
-  #timer { font-size: 16px; color: #ffd700; margin-bottom: 6px; min-height: 20px; }
+  #score { font-size: 18px; margin: 6px 0; }
+  #timer { font-size: 14px; color: #ffd700; margin-bottom: 4px; min-height: 18px; }
 
   .overlay {
     position: fixed;
@@ -37,14 +42,15 @@
     justify-content: center;
     z-index: 10;
     text-align: center;
+    padding: 20px;
   }
   .hidden { display: none !important; }
 
-  #startScreen h1 { font-size: 56px; color: #00dc00; text-shadow: 0 0 25px rgba(0,220,0,0.6); margin-bottom: 10px; }
-  #startScreen p { color: #aaa; font-size: 18px; margin-bottom: 40px; }
+  #startScreen h1 { font-size: 52px; color: #00dc00; text-shadow: 0 0 25px rgba(0,220,0,0.6); margin-bottom: 10px; }
+  #startScreen p { color: #aaa; font-size: 16px; margin-bottom: 30px; }
   #btnStart {
-    padding: 18px 45px;
-    font-size: 24px;
+    padding: 16px 38px;
+    font-size: 22px;
     border: none;
     border-radius: 14px;
     background: #00c800;
@@ -56,13 +62,13 @@
   }
   #btnStart:hover { transform: scale(1.05); background: #00e600; }
 
-  #menu h1 { font-size: 48px; margin-bottom: 10px; color: #00dc00; text-shadow: 0 0 20px rgba(0,220,0,0.5); }
-  #menu p { color: #aaa; margin-bottom: 30px; }
+  #menu h1 { font-size: 44px; margin-bottom: 8px; color: #00dc00; text-shadow: 0 0 20px rgba(0,220,0,0.5); }
+  #menu p { color: #aaa; margin-bottom: 20px; font-size: 15px; }
   .menu-btn {
     width: 260px;
-    margin: 8px;
-    padding: 14px 20px;
-    font-size: 20px;
+    margin: 6px;
+    padding: 13px 18px;
+    font-size: 18px;
     border: 2px solid #00c800;
     border-radius: 10px;
     background: transparent;
@@ -77,12 +83,12 @@
     box-shadow: 0 0 15px rgba(0,200,0,0.5);
   }
 
-  #overlay h2 { font-size: 32px; margin-bottom: 10px; color: #ff4444; }
-  #overlay p { font-size: 18px; margin: 5px 0; }
-  #restart {
-    margin-top: 15px;
-    padding: 12px 28px;
-    font-size: 18px;
+  #overlay h2 { font-size: 28px; margin-bottom: 8px; color: #ff4444; }
+  #overlay p { font-size: 16px; margin: 4px 0; }
+  #restart, #shareBtn {
+    margin-top: 12px;
+    padding: 12px 26px;
+    font-size: 17px;
     border: none;
     border-radius: 8px;
     background: #00c800;
@@ -90,7 +96,30 @@
     cursor: pointer;
     font-weight: bold;
   }
+  #shareBtn { background: #2a7fff; color: #fff; margin-left: 8px; }
   #restart:hover { background: #00e600; }
+  #shareBtn:hover { background: #4a96ff; }
+
+  #mobileControls {
+    display: none;
+    grid-template-columns: repeat(3, 60px);
+    grid-template-rows: repeat(2, 60px);
+    gap: 8px;
+    margin-top: 10px;
+  }
+  #mobileControls button {
+    border: 2px solid #00c800;
+    background: rgba(0,200,0,0.15);
+    color: #fff;
+    font-size: 26px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+  #mobileControls button:active { background: #00c800; color: #000; }
+  @media (max-width: 700px) {
+    #mobileControls { display: grid; }
+    h1 { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -99,6 +128,15 @@
 <div id="score">Счёт: 0</div>
 <div id="timer"></div>
 <canvas id="game" width="600" height="600"></canvas>
+
+<div id="mobileControls">
+  <div></div>
+  <button data-dir="up">▲</button>
+  <div></div>
+  <button data-dir="left">◀</button>
+  <button data-dir="down">▼</button>
+  <button data-dir="right">▶</button>
+</div>
 
 <audio id="menuMusic" src="mainmusic.mp3" loop></audio>
 <audio id="turnSound" src="povorot.mp3" preload="auto"></audio>
@@ -116,11 +154,11 @@
 
 <div id="menu" class="overlay hidden">
   <h1>ЗМЕЙКА</h1>
-  <p>Стрелки — движение · Esc — в меню</p>
+  <p>Стрелки / свайпы — движение · Esc — в меню</p>
   <button class="menu-btn" id="btnPlay">▶ Играть</button>
   <button class="menu-btn" id="btnMusic">🎵 Музыка: ВКЛ</button>
   <button class="menu-btn" id="btnSound">🔊 Звук: ВКЛ</button>
-  <div style="margin-top: 15px; color: #aaa;">Рекорд: <span id="menuBest">0</span></div>
+  <div style="margin-top: 12px; color: #aaa;">Рекорд: <span id="menuBest">0</span></div>
 </div>
 
 <div id="overlay" class="overlay hidden">
@@ -128,11 +166,13 @@
   <p id="finalScore">Счёт: 0</p>
   <p id="recordMsg"></p>
   <p>Нажми R или кнопку ниже</p>
-  <button id="restart">Начать заново</button>
+  <div>
+    <button id="restart">Начать заново</button>
+    <button id="shareBtn">Поделиться</button>
+  </div>
 </div>
 
 <script>
-// Картинка Shadow Fiend
 const sfImg = new Image();
 sfImg.src = 'shadowfiend.png';
 
@@ -236,6 +276,7 @@ const overlay = document.getElementById('overlay');
 const finalScoreEl = document.getElementById('finalScore');
 const recordMsg = document.getElementById('recordMsg');
 const restartBtn = document.getElementById('restart');
+const shareBtn = document.getElementById('shareBtn');
 const menuBest = document.getElementById('menuBest');
 
 const CELL = 25;
@@ -264,7 +305,7 @@ let dotaEndTime = 0;
 let dotaBalls = [];
 let dotaSpawnTimer = 0;
 let dotaHandTime = 0;
-let sfPos = { x: 300, y: 180 }; // позиция Shadow Fiend на карте
+let sfPos = { x: 300, y: 180 };
 
 const ORNAMENT_COLORS = ['#ff4d4d', '#4dd2ff', '#ffd700', '#b84dff', '#4dff88'];
 
@@ -319,26 +360,17 @@ function spawnFood() {
   while (true) {
     const p = {x: Math.floor(Math.random()*COLS), y: Math.floor(Math.random()*ROWS)};
     if (!snake.some(s => s.x === p.x && s.y === p.y)) {
-
       p.type = 'normal';
-
       if (!anyBonusActive()) {
         const goldenChance = score >= 20 ? 0.08 : 0.01;
-
-        if (Math.random() < goldenChance) {
-          p.type = 'golden';
-        } else if (Math.random() < 0.05) {
-          p.type = 'snowflake';
-        } else if (Math.random() < 0.03) {
-          p.type = 'dota';
-        }
+        if (Math.random() < goldenChance) p.type = 'golden';
+        else if (Math.random() < 0.05) p.type = 'snowflake';
+        else if (Math.random() < 0.03) p.type = 'dota';
       }
-
       if (p.type === 'normal' && newYearActive) {
         p.type = 'ornament';
         p.color = ORNAMENT_COLORS[Math.floor(Math.random() * ORNAMENT_COLORS.length)];
       }
-
       food = p;
       return;
     }
@@ -348,12 +380,10 @@ function spawnFood() {
 function activateBeeBonus() {
   beeActive = true;
   beeEndTime = performance.now() + BEE_DURATION;
-
   if (soundEnabled) {
     beeMusic.currentTime = 0;
     beeMusic.play().catch(() => {});
   }
-
   beeParticles = [];
   for (let i = 0; i < 60; i++) {
     beeParticles.push({
@@ -370,12 +400,10 @@ function activateBeeBonus() {
 function activateNewYearBonus() {
   newYearActive = true;
   nyEndTime = performance.now() + NY_DURATION;
-
   if (soundEnabled) {
     newYearMusic.currentTime = 0;
     newYearMusic.play().catch(() => {});
   }
-
   snowParticles = [];
   for (let i = 0; i < 100; i++) {
     snowParticles.push({
@@ -387,7 +415,6 @@ function activateNewYearBonus() {
       alpha: 0.5 + Math.random() * 0.5
     });
   }
-
   if (food && food.type === 'normal') {
     food.type = 'ornament';
     food.color = ORNAMENT_COLORS[Math.floor(Math.random() * ORNAMENT_COLORS.length)];
@@ -397,17 +424,13 @@ function activateNewYearBonus() {
 function activateDotaBonus() {
   dotaActive = true;
   dotaEndTime = performance.now() + DOTA_DURATION;
-
   if (soundEnabled) {
     dotaMusic.currentTime = 0;
     dotaMusic.play().catch(() => {});
   }
-
   dotaBalls = [];
   dotaSpawnTimer = 0;
   dotaHandTime = 0;
-
-  // Shadow Fiend появляется в случайном месте карты, но не на змейке
   sfPos = {
     x: 100 + Math.random() * (canvas.width - 200),
     y: 120 + Math.random() * 150
@@ -415,10 +438,8 @@ function activateDotaBonus() {
 }
 
 function spawnDotaBall() {
-  // Белые шарики летят из-под таблички (в районе тела Shadow Fiend) и падают вниз
   const baseX = sfPos.x + (Math.random() - 0.5) * 40;
   const baseY = sfPos.y + 50;
-
   dotaBalls.push({
     x: baseX,
     y: baseY,
@@ -437,14 +458,12 @@ function loop(time) {
     beeMusic.pause(); beeMusic.currentTime = 0;
     beeParticles = [];
   }
-
   if (newYearActive && time >= nyEndTime) {
     newYearActive = false;
     newYearMusic.pause(); newYearMusic.currentTime = 0;
     snowParticles = [];
     if (food && food.type === 'ornament') spawnFood();
   }
-
   if (dotaActive && time >= dotaEndTime) {
     dotaActive = false;
     dotaMusic.pause(); dotaMusic.currentTime = 0;
@@ -466,10 +485,7 @@ function loop(time) {
     timerEl.textContent = '❄️ Новогодний бонус: ' + left + ' с';
     for (const s of snowParticles) {
       s.x += s.vx; s.y += s.vy;
-      if (s.y > canvas.height) {
-        s.y = -5;
-        s.x = Math.random() * canvas.width;
-      }
+      if (s.y > canvas.height) { s.y = -5; s.x = Math.random() * canvas.width; }
       if (s.x < 0) s.x = canvas.width;
       if (s.x > canvas.width) s.x = 0;
     }
@@ -478,30 +494,17 @@ function loop(time) {
     timerEl.textContent = '⚫ Dota 2 бонус: ' + left + ' с';
     dotaHandTime += 16;
     dotaSpawnTimer += 16;
-
-    // Шарики спавнятся чаще (~каждые 300 мс)
-    if (dotaSpawnTimer >= 300) {
-      dotaSpawnTimer = 0;
-      spawnDotaBall();
-    }
+    if (dotaSpawnTimer >= 300) { dotaSpawnTimer = 0; spawnDotaBall(); }
 
     for (let i = dotaBalls.length - 1; i >= 0; i--) {
       const b = dotaBalls[i];
-      b.x += b.vx;
-      b.y += b.vy;
-      b.vy += 0.15; // гравитация: падают на пол
-      b.life--;
-
+      b.x += b.vx; b.y += b.vy; b.vy += 0.15; b.life--;
       if (b.life <= 0 || b.y > canvas.height + 20 || b.x < -20 || b.x > canvas.width + 20) {
-        dotaBalls.splice(i, 1);
-        continue;
+        dotaBalls.splice(i, 1); continue;
       }
-
-      // Сбор шарика головой змейки
       const hx = snake[0].x * CELL + CELL/2;
       const hy = snake[0].y * CELL + CELL/2;
-      const dist = Math.hypot(b.x - hx, b.y - hy);
-      if (dist < CELL * 0.7) {
+      if (Math.hypot(b.x - hx, b.y - hy) < CELL * 0.7) {
         score += 3;
         scoreEl.textContent = 'Счёт: ' + score;
         soundEat();
@@ -512,10 +515,7 @@ function loop(time) {
     timerEl.textContent = '';
   }
 
-  if (time - lastTime >= delay) {
-    lastTime = time;
-    step();
-  }
+  if (time - lastTime >= delay) { lastTime = time; step(); }
   draw();
   if (running) requestAnimationFrame(loop);
 }
@@ -523,17 +523,13 @@ function loop(time) {
 function step() {
   let nx = snake[0].x + dx;
   let ny = snake[0].y + dy;
-
   if (nx < 0) nx = COLS - 1;
   if (nx >= COLS) nx = 0;
   if (ny < 0) ny = ROWS - 1;
   if (ny >= ROWS) ny = 0;
 
   for (let i = 0; i < snake.length - 1; i++) {
-    if (snake[i].x === nx && snake[i].y === ny) {
-      endGame();
-      return;
-    }
+    if (snake[i].x === nx && snake[i].y === ny) { endGame(); return; }
   }
 
   snake.unshift({x: nx, y: ny});
@@ -541,16 +537,10 @@ function step() {
   if (nx === food.x && ny === food.y) {
     score++;
     scoreEl.textContent = 'Счёт: ' + score;
-
-    if (food.type === 'golden') {
-      activateBeeBonus();
-    } else if (food.type === 'snowflake') {
-      activateNewYearBonus();
-    } else if (food.type === 'dota') {
-      activateDotaBonus();
-    } else {
-      soundEat();
-    }
+    if (food.type === 'golden') activateBeeBonus();
+    else if (food.type === 'snowflake') activateNewYearBonus();
+    else if (food.type === 'dota') activateDotaBonus();
+    else soundEat();
 
     spawnFood();
     delay = Math.max(55, START_DELAY - score * 4);
@@ -563,57 +553,34 @@ function drawDotaLogo(cx, cy, r) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.fillStyle = '#1a1a1a';
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#d94126';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 2, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = '#ff6a3d';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(-r*0.45, r*0.45);
-  ctx.lineTo(r*0.45, -r*0.45);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-r*0.45, -r*0.45);
-  ctx.lineTo(r*0.45, r*0.45);
-  ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#d94126'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, r - 2, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#ff6a3d'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-r*0.45, r*0.45); ctx.lineTo(r*0.45, -r*0.45); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-r*0.45, -r*0.45); ctx.lineTo(r*0.45, r*0.45); ctx.stroke();
   ctx.restore();
 }
 
 function drawShadowFiend() {
   const tug = Math.sin(dotaHandTime / 60) * 4;
-
   ctx.save();
   ctx.translate(sfPos.x, sfPos.y);
 
-  // Если картинка загрузилась — рисуем её
   if (sfImg.complete && sfImg.naturalWidth > 0) {
     const h = 160;
     const w = (sfImg.naturalWidth / sfImg.naturalHeight) * h;
-    // Лёгкое дёрганье всего тела
     ctx.drawImage(sfImg, -w/2, -h/2 + tug * 0.5, w, h);
   } else {
-    // Запасной вариант, если картинка не загружена
     ctx.fillStyle = '#2a0505';
-    ctx.beginPath();
-    ctx.ellipse(0, 10, 30, 40, 0, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 10, 30, 40, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ff2a00';
-    ctx.beginPath();
-    ctx.arc(-8, -20, 4, 0, Math.PI * 2);
-    ctx.arc(8, -20, 4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(-8, -20, 4, 0, Math.PI * 2); ctx.arc(8, -20, 4, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Чёрная табличка «Цензура» на пол-тела
   ctx.fillStyle = '#000';
   ctx.fillRect(-40, 0, 80, 34);
-  ctx.strokeStyle = '#555';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 2;
   ctx.strokeRect(-40, 0, 80, 34);
 
   ctx.fillStyle = '#fff';
@@ -621,7 +588,6 @@ function drawShadowFiend() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('Цензура', 0, 17);
-
   ctx.restore();
 }
 
@@ -632,18 +598,13 @@ function draw() {
   if (beeActive) {
     for (const p of beeParticles) {
       ctx.fillStyle = `rgba(255, 215, 0, ${p.alpha})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
     }
   }
-
   if (newYearActive) {
     for (const s of snowParticles) {
       ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
-      ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
     }
   }
 
@@ -651,97 +612,55 @@ function draw() {
   const cy = food.y * CELL + CELL/2;
 
   if (food.type === 'golden') {
-    ctx.fillStyle = '#ffd700';
-    ctx.shadowColor = '#ffd700';
-    ctx.shadowBlur = 15;
-    ctx.beginPath();
-    ctx.arc(cx, cy, CELL/2 - 4, 0, Math.PI*2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffd700'; ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 15;
+    ctx.beginPath(); ctx.arc(cx, cy, CELL/2 - 4, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
   } else if (food.type === 'snowflake') {
-    ctx.fillStyle = '#aef0ff';
-    ctx.shadowColor = '#aef0ff';
-    ctx.shadowBlur = 15;
-    ctx.save();
-    ctx.translate(cx, cy);
+    ctx.fillStyle = '#aef0ff'; ctx.shadowColor = '#aef0ff'; ctx.shadowBlur = 15;
+    ctx.save(); ctx.translate(cx, cy);
     ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const angle = (Math.PI / 3) * i;
       ctx.moveTo(0, 0);
       ctx.lineTo(Math.cos(angle) * (CELL/2 - 4), Math.sin(angle) * (CELL/2 - 4));
     }
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#aef0ff';
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(0, 0, 3, 0, Math.PI*2);
-    ctx.fill();
-    ctx.restore();
-    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3; ctx.strokeStyle = '#aef0ff'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
+    ctx.restore(); ctx.shadowBlur = 0;
   } else if (food.type === 'dota') {
     drawDotaLogo(cx, cy, CELL/2 - 2);
   } else if (food.type === 'ornament') {
-    ctx.fillStyle = food.color || '#ff4d4d';
-    ctx.shadowColor = food.color || '#ff4d4d';
-    ctx.shadowBlur = 10;
-    ctx.beginPath();
-    ctx.arc(cx, cy, CELL/2 - 4, 0, Math.PI*2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
+    ctx.fillStyle = food.color || '#ff4d4d'; ctx.shadowColor = food.color || '#ff4d4d'; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.arc(cx, cy, CELL/2 - 4, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    ctx.beginPath();
-    ctx.arc(cx - 4, cy - 4, 2, 0, Math.PI*2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - 4, cy - 4, 2, 0, Math.PI*2); ctx.fill();
   } else {
     ctx.fillStyle = '#dc2828';
-    ctx.beginPath();
-    ctx.arc(cx, cy, CELL/2 - 4, 0, Math.PI*2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, CELL/2 - 4, 0, Math.PI*2); ctx.fill();
   }
 
   if (dotaActive) {
-    // Шарики
     for (const b of dotaBalls) {
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur = 8;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
     }
-    // Shadow Fiend
     drawShadowFiend();
   }
 
   snake.forEach((p, i) => {
-    if (beeActive) {
-      ctx.fillStyle = i === 0 ? '#ffe44d' : '#e6b800';
-    } else if (newYearActive) {
-      ctx.fillStyle = i === 0 ? '#bdf2ff' : '#7fd4ff';
-    } else if (dotaActive) {
-      ctx.fillStyle = i === 0 ? '#ff4d4d' : '#7a1f1f';
-    } else {
-      ctx.fillStyle = i === 0 ? '#00dc00' : '#009600';
-    }
-    ctx.beginPath();
-    ctx.roundRect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2, 8);
-    ctx.fill();
+    if (beeActive) ctx.fillStyle = i === 0 ? '#ffe44d' : '#e6b800';
+    else if (newYearActive) ctx.fillStyle = i === 0 ? '#bdf2ff' : '#7fd4ff';
+    else if (dotaActive) ctx.fillStyle = i === 0 ? '#ff4d4d' : '#7a1f1f';
+    else ctx.fillStyle = i === 0 ? '#00dc00' : '#009600';
+    ctx.beginPath(); ctx.roundRect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2, 8); ctx.fill();
   });
 }
 
 function endGame() {
-  running = false;
-  gameOver = true;
+  running = false; gameOver = true;
 
-  beeActive = false;
-  beeMusic.pause(); beeMusic.currentTime = 0;
-
-  newYearActive = false;
-  newYearMusic.pause(); newYearMusic.currentTime = 0;
-
-  dotaActive = false;
-  dotaMusic.pause(); dotaMusic.currentTime = 0;
+  beeActive = false; beeMusic.pause(); beeMusic.currentTime = 0;
+  newYearActive = false; newYearMusic.pause(); newYearMusic.currentTime = 0;
+  dotaActive = false; dotaMusic.pause(); dotaMusic.currentTime = 0;
 
   timerEl.textContent = '';
   soundGameOver();
@@ -759,26 +678,22 @@ function endGame() {
   overlay.classList.remove('hidden');
 }
 
-document.addEventListener('keydown', (e) => {
-  // --- СЕКРЕТНЫЕ КЛАВИШИ ДЛЯ ТЕСТА БОНУСОВ ---
-  if (running && !gameOver) {
-    if (e.key === '1') { activateBeeBonus(); return; }
-    if (e.key === '2') { activateNewYearBonus(); return; }
-    if (e.key === '3') { activateDotaBonus(); return; }
-  }
+function turn(dir) {
+  if (!running) return;
+  let turned = false;
+  if (dir === 'up' && dy !== 1)    { dx = 0; dy = -1; turned = true; }
+  if (dir === 'down' && dy !== -1) { dx = 0; dy = 1;  turned = true; }
+  if (dir === 'left' && dx !== 1)  { dx = -1; dy = 0; turned = true; }
+  if (dir === 'right' && dx !== -1){ dx = 1; dy = 0;  turned = true; }
+  if (turned) playTurnSound();
+}
 
+document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && running) {
     running = false;
-
-    beeActive = false;
-    beeMusic.pause(); beeMusic.currentTime = 0;
-
-    newYearActive = false;
-    newYearMusic.pause(); newYearMusic.currentTime = 0;
-
-    dotaActive = false;
-    dotaMusic.pause(); dotaMusic.currentTime = 0;
-
+    beeActive = false; beeMusic.pause(); beeMusic.currentTime = 0;
+    newYearActive = false; newYearMusic.pause(); newYearMusic.currentTime = 0;
+    dotaActive = false; dotaMusic.pause(); dotaMusic.currentTime = 0;
     timerEl.textContent = '';
     menu.classList.remove('hidden');
     if (musicEnabled) menuMusic.play().catch(() => {});
@@ -793,15 +708,52 @@ document.addEventListener('keydown', (e) => {
   }
 
   initAudio();
-  const key = e.key;
-  let turned = false;
+  if (e.key === 'ArrowUp') turn('up');
+  if (e.key === 'ArrowDown') turn('down');
+  if (e.key === 'ArrowLeft') turn('left');
+  if (e.key === 'ArrowRight') turn('right');
+});
 
-  if (key === 'ArrowUp' && dy !== 1)    { dx = 0; dy = -1; turned = true; }
-  if (key === 'ArrowDown' && dy !== -1) { dx = 0; dy = 1;  turned = true; }
-  if (key === 'ArrowLeft' && dx !== 1)  { dx = -1; dy = 0; turned = true; }
-  if (key === 'ArrowRight' && dx !== -1){ dx = 1; dy = 0;  turned = true; }
+document.querySelectorAll('#mobileControls button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    initAudio();
+    turn(btn.dataset.dir);
+  });
+});
 
-  if (turned) playTurnSound();
+let touchStartX = 0, touchStartY = 0;
+canvas.addEventListener('touchstart', (e) => {
+  const t = e.touches[0];
+  touchStartX = t.clientX;
+  touchStartY = t.clientY;
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+  const t = e.changedTouches[0];
+  const dxTouch = t.clientX - touchStartX;
+  const dyTouch = t.clientY - touchStartY;
+  if (Math.abs(dxTouch) < 20 && Math.abs(dyTouch) < 20) return;
+  initAudio();
+  if (Math.abs(dxTouch) > Math.abs(dyTouch)) {
+    turn(dxTouch > 0 ? 'right' : 'left');
+  } else {
+    turn(dyTouch > 0 ? 'down' : 'up');
+  }
+}, { passive: true });
+
+shareBtn.addEventListener('click', () => {
+  const url = window.location.href;
+  const text = `Я набрал ${score} очков в Змейке! Попробуй побить рекорд: ${url}`;
+  if (navigator.share) {
+    navigator.share({ title: 'Змейка', text, url }).catch(() => {});
+  } else {
+    navigator.clipboard.writeText(text).then(() => {
+      shareBtn.textContent = 'Скопировано!';
+      setTimeout(() => shareBtn.textContent = 'Поделиться', 1500);
+    }).catch(() => {
+      prompt('Скопируй ссылку:', url);
+    });
+  }
 });
 
 restartBtn.addEventListener('click', () => {
